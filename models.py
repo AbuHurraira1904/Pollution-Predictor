@@ -62,3 +62,50 @@ class Residual(BaseEstimator, RegressorMixin):
 
     def predict(self, X):
         return self.model_.predict(X) + X["pm25_t0"].to_numpy()
+
+
+
+
+
+def preprocessor(cities, scale):
+    numeric = [SimpleImputer(strategy="median")]
+    if scale:
+        numeric.append(StandardScaler())
+    return ColumnTransformer([
+        ("num", make_pipeline(*numeric), NUMERIC),
+        ("city", OneHotEncoder(categories=[list(cities)], handle_unknown="ignore"), ["city"]),
+    ])
+
+
+def lightgbm(params):
+    return LGBMRegressor(subsample=0.8, subsample_freq=1, random_state=SEED, verbose=-1, **params)
+
+
+def build(name, params, cities):
+    if name == "Persistence":
+        return Persistence()
+    if name == "7-day mean":
+        return WeekMean()
+    if name == "Ridge":
+        return make_pipeline(preprocessor(cities, scale=True), Ridge(**params))
+    if name == "Random forest":
+        forest = RandomForestRegressor(random_state=SEED, n_jobs=-1, **params)
+        return make_pipeline(preprocessor(cities, scale=False), forest)
+    if name == "LightGBM":
+        return lightgbm(params)
+    if name == "LightGBM (residual)":
+        return Residual(lightgbm(params))
+    raise ValueError(f"unknown model {name}")
+
+
+def candidates(grid, n):
+    if not grid:
+        return [{}]
+    options = list(ParameterGrid(grid))
+    if len(options) <= n:
+        return options
+    return list(ParameterSampler(grid, n, random_state=SEED))
+
+
+def forecast(model, X):
+    return np.clip(model.predict(X), 0, None)

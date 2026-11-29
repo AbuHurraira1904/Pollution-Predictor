@@ -1,0 +1,34 @@
+{
+  "best_model": "Random forest",
+  "params": {
+    "Persistence": {},
+    "7-day mean": {},
+    "Ridge": {
+      "alpha": 1000
+    },
+    "Random forest": {
+      "n_estimators": 300,
+      "min_samples_leaf": 20,
+      "max_features": 1.0,
+      "max_depth": 6
+    },
+    "LightGBM": {
+      "reg_lambda": 0,
+      "num_leaves": 16,
+      "n_estimators": 300,
+      "min_child_samples": 40,
+      "max_depth": 4,
+      "learning_rate": 0.03,
+      "colsample_bytree": 0.6
+    },
+    "LightGBM (residual)": {
+      "reg_lambda": 10,
+      "num_leaves": 8,
+      "n_estimators": 300,
+      "min_child_samples": 80,
+      "max_depth": 4,
+      "learning_rate": 0.05,
+      "colsample_bytree": 1.0
+    }
+  }
+}

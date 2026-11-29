@@ -5,3 +5,4 @@ data/raw_backup.csv.gz
 data/*.tmp
 data/openaq_pakistan_slim.csv
 data/openaq_pakistan_hourly.csv
+.ipynb_checkpoints/

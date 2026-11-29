@@ -64,11 +64,8 @@ class Residual(BaseEstimator, RegressorMixin):
         return self.model_.predict(X) + X["pm25_t0"].to_numpy()
 
 
-
-
-
 def preprocessor(cities, scale):
-    numeric = [SimpleImputer(strategy="median")]
+    numeric = [SimpleImputer(strategy="median", keep_empty_features=True)]
     if scale:
         numeric.append(StandardScaler())
     return ColumnTransformer([

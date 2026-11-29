@@ -70,8 +70,6 @@ def metrics(y, pred, high_cut):
         "bias": float(np.mean(pred - y)),
     }
 
-    
-
 
 def category_scores(y, pred):
     actual, guess = epa_code(y).astype(int), epa_code(pred).astype(int)

@@ -69,3 +69,80 @@ def metrics(y, pred, high_cut):
         "MAE_high_days": mean_absolute_error(y[high], pred[high]),
         "bias": float(np.mean(pred - y)),
     }
+
+    
+
+
+def category_scores(y, pred):
+    actual, guess = epa_code(y).astype(int), epa_code(pred).astype(int)
+    return {
+        "category_accuracy": float(np.mean(actual == guess)),
+        "within_one_category": float(np.mean(np.abs(actual - guess) <= 1)),
+    }
+
+
+def score_all(test, preds):
+    y = test["target"].to_numpy()
+    cut = np.quantile(y, 0.75)
+    results = pd.DataFrame({name: {**metrics(y, p, cut), **category_scores(y, p)}
+                            for name, p in preds.items()}).T
+    results.index.name = "model"
+    by_city = pd.DataFrame({
+        name: (test["target"] - p).abs().groupby(test["city"], observed=True).mean()
+        for name, p in preds.items()
+    })
+    return results, by_city
+
+
+def pick_best(results):
+    return results.drop(index=BASELINES)["MAE"].idxmin()
+
+
+def save_final(name, params, usable, cities):
+    model = fit(name, params, usable, cities)
+    MODEL_DIR.mkdir(exist_ok=True)
+    bundle = {
+        "name": name,
+        "model": model,
+        "cities": cities,
+        "trained_through": usable["target_date"].max(),
+    }
+    joblib.dump(bundle, MODEL_DIR / "final_model.joblib", compress=3)
+    return bundle
+
+
+def save_outputs(results, by_city, predictions, cv_summary, best_name, best_params):
+    RESULTS_DIR.mkdir(exist_ok=True)
+    results.round(4).to_csv(RESULTS_DIR / "holdout_metrics.csv")
+    by_city.round(3).to_csv(RESULTS_DIR / "holdout_mae_by_city.csv")
+    predictions.to_csv(RESULTS_DIR / "holdout_predictions.csv", index=False, float_format="%.3f")
+    cv_summary.round(4).to_csv(RESULTS_DIR / "cv_summary.csv")
+    info = {"best_model": best_name, "params": best_params}
+    (RESULTS_DIR / "best_params.json").write_text(json.dumps(info, indent=2))
+
+
+def main():
+    usable, cities = load_data()
+    train, test = split(usable)
+    print(f"{len(train):,} training rows, {len(test):,} holdout rows from {HOLDOUT_START.date()}")
+
+    best_params, cv_scores, preds = {}, {}, {}
+    for name in MODEL_NAMES:
+        best_params[name], table = tune(name, train, cities)
+        cv_scores[name] = table["cv_mae"].iloc[0]
+        preds[name] = predict(fit(name, best_params[name], train, cities), test)
+        print(f"{name}: cv MAE {cv_scores[name]:.2f}")
+
+    results, by_city = score_all(test, preds)
+    print(results.round(2).to_string())
+
+    best = pick_best(results)
+    predictions = test[["city", "date", "target_date", "target"]].assign(**preds)
+    cv_summary = pd.Series(cv_scores, name="cv_mae").rename_axis("model")
+    save_outputs(results, by_city, predictions, cv_summary, best, best_params)
+    save_final(best, best_params[best], usable, cities)
+    print(f"best model: {best}, final model saved")
+
+
+if __name__ == "__main__":
+    main()
